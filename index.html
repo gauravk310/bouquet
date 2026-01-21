@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Magical Flower Growth</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            overflow: hidden;
+            background: linear-gradient(to bottom, #000000, #0a1f1f, #0d2d2d);
+            font-family: 'Arial', sans-serif;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100vh;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        const particles = [];
+        const numParticles = 80;
+
+        for (let i = 0; i < numParticles; i++) {
+            particles.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                size: Math.random() * 2 + 0.5,
+                speedX: (Math.random() - 0.5) * 0.3,
+                speedY: (Math.random() - 0.5) * 0.3,
+                opacity: Math.random() * 0.5 + 0.3,
+                twinkle: Math.random() * Math.PI * 2
+            });
+        }
+
+        function drawParticles() {
+            particles.forEach(p => {
+                p.x += p.speedX;
+                p.y += p.speedY;
+                p.twinkle += 0.02;
+
+                if (p.x < 0 || p.x > canvas.width) p.speedX *= -1;
+                if (p.y < 0 || p.y > canvas.height) p.speedY *= -1;
+
+                const twinkleOpacity = p.opacity * (0.7 + 0.3 * Math.sin(p.twinkle));
+                
+                ctx.beginPath();
+                const gradient = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size * 2);
+                gradient.addColorStop(0, `rgba(100, 220, 220, ${twinkleOpacity})`);
+                gradient.addColorStop(0.5, `rgba(200, 255, 100, ${twinkleOpacity * 0.5})`);
+                gradient.addColorStop(1, 'rgba(100, 220, 220, 0)');
+                ctx.fillStyle = gradient;
+                ctx.arc(p.x, p.y, p.size * 2, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        let time = 0;
+        const pollenParticles = [];
+
+        const centerX = canvas.width * 0.5;
+        const centerY = canvas.height * 0.85;
+
+        const plants = [
+            {
+                baseX: centerX,
+                baseY: centerY,
+                maxStemHeight: canvas.height * 0.42,
+                timeOffset: 0,
+                scale: 0.9,
+                tilt: -15,
+                xOffset: -60
+            },
+            {
+                baseX: centerX,
+                baseY: centerY,
+                maxStemHeight: canvas.height * 0.48,
+                timeOffset: 50,
+                scale: 1,
+                tilt: 0,
+                xOffset: 0
+            },
+            {
+                baseX: centerX,
+                baseY: centerY,
+                maxStemHeight: canvas.height * 0.40,
+                timeOffset: 100,
+                scale: 0.85,
+                tilt: 15,
+                xOffset: 60
+            }
+        ];
+
+        function easeOutCubic(t) {
+            return 1 - Math.pow(1 - t, 3);
+        }
+
+        function easeInOutCubic(t) {
+            return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        }
+
+        function drawGrass(baseX, baseY, scale) {
+            const grassBlades = [
+                { x: -60, height: 60, width: 8 },
+                { x: -35, height: 75, width: 6 },
+                { x: -10, height: 55, width: 7 },
+                { x: 15, height: 70, width: 6 },
+                { x: 40, height: 65, width: 7 },
+                { x: 65, height: 58, width: 6 }
+            ];
+
+            grassBlades.forEach(blade => {
+                const sway = Math.sin(time * 0.002 + blade.x * 0.01) * 3;
+                
+                ctx.beginPath();
+                ctx.moveTo(baseX + blade.x * scale, baseY);
+                ctx.quadraticCurveTo(
+                    baseX + blade.x * scale + sway,
+                    baseY - blade.height * scale / 2,
+                    baseX + blade.x * scale + sway * 2,
+                    baseY - blade.height * scale
+                );
+                ctx.strokeStyle = '#2a5a3a';
+                ctx.lineWidth = blade.width * scale;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+
+                ctx.strokeStyle = '#3d7a4d';
+                ctx.lineWidth = blade.width * scale * 0.5;
+                ctx.stroke();
+            });
+        }
+
+        function drawStem(baseX, baseY, maxStemHeight, progress, tilt, xOffset) {
+            const stemProgress = Math.min(progress * 1.5, 1);
+            const currentHeight = maxStemHeight * easeOutCubic(stemProgress);
+
+            const topX = baseX + (xOffset * stemProgress);
+            const topY = baseY - currentHeight;
+
+            const gradient = ctx.createLinearGradient(baseX, baseY, topX, topY);
+            gradient.addColorStop(0, '#2a7a7a');
+            gradient.addColorStop(0.5, '#40b8b8');
+            gradient.addColorStop(1, '#60d0d0');
+
+            ctx.beginPath();
+            ctx.moveTo(baseX, baseY);
+            
+            const controlX = baseX + (xOffset * stemProgress * 0.5);
+            const controlY = baseY - currentHeight * 0.5;
+            ctx.quadraticCurveTo(controlX, controlY, topX, topY);
+            
+            ctx.strokeStyle = gradient;
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = 'rgba(100, 220, 220, 0.4)';
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            return { height: currentHeight, topX: topX, topY: topY };
+        }
+
+        function drawLeaves(baseX, baseY, stemInfo, maxStemHeight, progress, scale, xOffset) {
+            const leafPositions = [
+                { y: 0.4, side: -1, angle: -30 },
+                { y: 0.6, side: 1, angle: 30 },
+                { y: 0.78, side: -1, angle: -28 }
+            ];
+
+            leafPositions.forEach((leaf, index) => {
+                const leafAppearTime = 0.3 + index * 0.1;
+                if (progress < leafAppearTime) return;
+
+                const leafProgress = Math.min((progress - leafAppearTime) / 0.15, 1);
+                const leafSize = 35 * scale * easeOutCubic(leafProgress);
+                
+                const t = leaf.y;
+                const posX = baseX + (xOffset * t);
+                const posY = baseY - stemInfo.height * leaf.y;
+                const sway = Math.sin(time * 0.003 + index) * 2;
+
+                ctx.save();
+                ctx.translate(posX, posY);
+                ctx.rotate((leaf.angle + sway) * Math.PI / 180);
+
+                ctx.beginPath();
+                ctx.ellipse(leaf.side * 15 * scale, 0, leafSize, leafSize * 0.6, 0, 0, Math.PI * 2);
+                
+                const leafGradient = ctx.createRadialGradient(0, 0, 0, 0, 0, leafSize);
+                leafGradient.addColorStop(0, '#50c8c8');
+                leafGradient.addColorStop(0.6, '#40b0b0');
+                leafGradient.addColorStop(1, '#2a8888');
+                ctx.fillStyle = leafGradient;
+                ctx.fill();
+
+                ctx.restore();
+            });
+        }
+
+        function drawFlower(x, y, size, bloomProgress, isPink = false) {
+            const petals = 6;
+            const bloom = easeInOutCubic(bloomProgress);
+
+            ctx.shadowBlur = 20 * bloom;
+            ctx.shadowColor = isPink ? 'rgba(255, 180, 220, 0.6)' : 'rgba(255, 255, 255, 0.6)';
+
+            for (let i = 0; i < petals; i++) {
+                const angle = (Math.PI * 2 / petals) * i;
+                const petalX = x + Math.cos(angle) * size * 0.4 * bloom;
+                const petalY = y + Math.sin(angle) * size * 0.4 * bloom;
+
+                ctx.save();
+                ctx.translate(petalX, petalY);
+                ctx.rotate(angle);
+
+                ctx.beginPath();
+                ctx.ellipse(0, 0, size * 0.6 * bloom, size * 0.35 * bloom, 0, 0, Math.PI * 2);
+                
+                const petalGradient = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 0.6);
+                if (isPink) {
+                    petalGradient.addColorStop(0, '#ffb3d9');
+                    petalGradient.addColorStop(0.7, '#ff8fcc');
+                    petalGradient.addColorStop(1, '#ff6bb8');
+                } else {
+                    petalGradient.addColorStop(0, '#ffffff');
+                    petalGradient.addColorStop(0.7, '#e8f8f8');
+                    petalGradient.addColorStop(1, '#d0f0f0');
+                }
+                ctx.fillStyle = petalGradient;
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            ctx.beginPath();
+            ctx.arc(x, y, size * 0.25 * bloom, 0, Math.PI * 2);
+            const centerGradient = ctx.createRadialGradient(x, y, 0, x, y, size * 0.25);
+            centerGradient.addColorStop(0, '#fffaa0');
+            centerGradient.addColorStop(0.6, '#ffe880');
+            centerGradient.addColorStop(1, '#ffd060');
+            ctx.fillStyle = centerGradient;
+            ctx.fill();
+
+            ctx.shadowBlur = 0;
+
+            if (bloomProgress > 0.7 && Math.random() > 0.92) {
+                pollenParticles.push({
+                    x: x + (Math.random() - 0.5) * size * 0.3,
+                    y: y,
+                    vy: -Math.random() * 1.5 - 0.5,
+                    vx: (Math.random() - 0.5) * 0.5,
+                    size: Math.random() * 2 + 1,
+                    life: 1
+                });
+            }
+        }
+
+        function drawFlowers(baseX, baseY, stemInfo, maxStemHeight, progress, scale, xOffset, plantIndex) {
+            const flowerPositions = [
+                { x: -35, yOffset: -maxStemHeight * 0.15, size: 30, startTime: 0.65 },
+                { x: 0, yOffset: -maxStemHeight * 0.05, size: 35, startTime: 0.55 },
+                { x: 40, yOffset: -maxStemHeight * 0.12, size: 32, startTime: 0.7 }
+            ];
+
+            flowerPositions.forEach((flower, flowerIndex) => {
+                if (progress < flower.startTime) return;
+
+                const bloomProgress = Math.min((progress - flower.startTime) / 0.3, 1);
+                
+                // Make specific flowers pink: left plant's right flower, right plant's left flower, and center plant's center flower
+                const isPink = (plantIndex === 0 && flowerIndex === 2) || 
+                               (plantIndex === 1 && flowerIndex === 1) || 
+                               (plantIndex === 2 && flowerIndex === 0);
+                
+                drawFlower(
+                    stemInfo.topX + flower.x * scale,
+                    stemInfo.topY + flower.yOffset,
+                    flower.size * scale,
+                    bloomProgress,
+                    isPink
+                );
+            });
+        }
+
+        function drawPollen() {
+            for (let i = pollenParticles.length - 1; i >= 0; i--) {
+                const p = pollenParticles[i];
+                p.y += p.vy;
+                p.x += p.vx;
+                p.life -= 0.008;
+
+                if (p.life <= 0) {
+                    pollenParticles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 240, 150, ${p.life * 0.8})`;
+                ctx.fill();
+
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = 'rgba(255, 240, 150, 0.6)';
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        function animate() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.03)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            gradient.addColorStop(0, '#000000');
+            gradient.addColorStop(0.5, '#0a1f1f');
+            gradient.addColorStop(1, '#0d2d2d');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            drawParticles();
+
+            time++;
+
+            plants.forEach((plant, plantIndex) => {
+                const adjustedTime = Math.max(0, time - plant.timeOffset);
+                const progress = Math.min(adjustedTime / 400, 1);
+
+                const stemInfo = drawStem(plant.baseX, plant.baseY, plant.maxStemHeight, progress, plant.tilt, plant.xOffset);
+                
+                if (progress > 0.15) {
+                    drawLeaves(plant.baseX, plant.baseY, stemInfo, plant.maxStemHeight, progress, plant.scale, plant.xOffset);
+                }
+
+                if (progress > 0.5) {
+                    drawFlowers(plant.baseX, plant.baseY, stemInfo, plant.maxStemHeight, progress, plant.scale, plant.xOffset, plantIndex);
+                }
+            });
+
+            drawPollen();
+
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
